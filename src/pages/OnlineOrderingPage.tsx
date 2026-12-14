@@ -209,7 +209,6 @@ export default function OnlineOrderingPage() {
     const body: Record<string, unknown> = { prep_minutes: prep, payment_methods: form.payment };
     if (form.useBusinessHours) body.use_business_hours = true;
     else body.hours = Object.fromEntries(DAYS.map((d) => [d, form.hours[d] ?? null]));
-    if (form.slug !== s.slug) body.slug = form.slug.trim().toLowerCase();
     save.mutate(body);
   };
 
@@ -290,7 +289,8 @@ export default function OnlineOrderingPage() {
             </div>
             <div className="space-y-1">
               <Label htmlFor="oo-slug">Link name</Label>
-              <Input id="oo-slug" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />
+              <Input id="oo-slug" value={form.slug} readOnly aria-describedby="oo-slug-help" />
+              <p id="oo-slug-help" className="text-xs text-muted-foreground">Ask NextGen support to change it (printed QR codes use it).</p>
             </div>
           </div>
           <Button onClick={saveDetails} disabled={save.isPending}>
