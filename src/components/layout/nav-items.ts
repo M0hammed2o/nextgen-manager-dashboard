@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3, Bike, Boxes, ClipboardCheck, Download,
-  FileUp, Gift, LayoutDashboard, MessageCircle, Receipt, Rocket,
+  FileUp, Gift, Globe, LayoutDashboard, MessageCircle, Receipt, Rocket,
   Palette, Settings, ShoppingCart, Sparkles, UserRound, Users, UtensilsCrossed, Wallet,
 } from 'lucide-react';
 
@@ -121,6 +121,9 @@ export const navItems: NavItem[] = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/setup', icon: Rocket, label: 'Setup', requiresSetupIncomplete: true },
   { to: '/orders', icon: ShoppingCart, label: 'Orders' },
+  // Public online-ordering storefront (2026-12). Deliberately ungated: this
+  // page is where an owner switches the module on (default off).
+  { to: '/online-ordering', icon: Globe, label: 'Online Ordering' },
   { to: '/menu', icon: UtensilsCrossed, label: 'Menu' },
   { to: '/specials', icon: Sparkles, label: 'Specials' },
   { to: '/loyalty', icon: Gift, label: 'Loyalty', requiresLoyalty: true },

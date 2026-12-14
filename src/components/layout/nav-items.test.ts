@@ -160,9 +160,10 @@ describe('UI V2.1 consolidation (A2-A6)', () => {
     ]);
   });
 
-  it('the final top-level nav order matches the brief: Dashboard, (Setup), Orders, Menu, Specials, (Loyalty), Customers, Staff, Till, Delivery Orders, (Inventory), (Stocktake), Analytics, Settings', () => {
+  // 2026-12: 'Online Ordering' added deliberately right after Orders (public storefront module).
+  it('the final top-level nav order matches the brief: Dashboard, (Setup), Orders, Online Ordering, Menu, Specials, (Loyalty), Customers, Staff, Till, Delivery Orders, (Inventory), (Stocktake), Analytics, Settings', () => {
     expect(navItems.map((item) => item.label)).toEqual([
-      'Dashboard', 'Setup', 'Orders', 'Menu', 'Specials', 'Loyalty', 'Customers', 'Staff', 'Till',
+      'Dashboard', 'Setup', 'Orders', 'Online Ordering', 'Menu', 'Specials', 'Loyalty', 'Customers', 'Staff', 'Till',
       'Delivery Orders', 'Inventory', 'Stocktake', 'Analytics', 'Settings',
     ]);
   });
