@@ -309,6 +309,10 @@ export default function OnlineOrderingPage() {
             <option value={30}>Last 30 days</option>
           </select>
         </div>
+        <p className="text-xs text-muted-foreground">
+          Every order placed in the period except cancelled, voided or refunded ones. Open online orders count before
+          they are paid at collection.
+        </p>
         {summaryQ.isError ? <ErrorState message="Could not load sales." onRetry={() => summaryQ.refetch()} /> : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="oo-summary">
             <StatCard label="Online" icon={<Globe className="h-4 w-4" />} value={sum ? money(sum.online_sales_cents) : '…'}
