@@ -14,6 +14,8 @@ import type { StockStatus } from '@/components/shared/PageComponents';
 import { InventorySubNav } from '@/components/inventory/InventorySubNav';
 import { Loader2, Truck, Plus, Trash2, AlertTriangle, X, Scale } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useLocationFilter, withLocation } from '@/lib/locations';
+import { LocationFilter } from '@/components/locations/LocationFilter';
 import { unitOptionsFor, defaultUnitFor } from '@/lib/stocktake-units';
 import { buildAdjustmentPayload, type AdjustmentDirection, type AdjustmentPayload } from '@/lib/stock-adjustment';
 
@@ -75,6 +77,7 @@ export default function StockPage() {
   const [showReceiving, setShowReceiving] = useState(false);
   const [drillDown, setDrillDown] = useState<LiveStockRow | null>(null);
   const [attentionOnly, setAttentionOnly] = useState(false);
+  const { locationId } = useLocationFilter();
 
   // Manual adjustment — the one movement type with no delivery note or sale
   // behind it, so OWNER/MANAGER-only and always audited server-side (see
@@ -102,8 +105,8 @@ export default function StockPage() {
   });
 
   const { data: live, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ['live-stock'],
-    queryFn: () => apiClient.get<LiveStock>('/v1/business/setup/live-stock'),
+    queryKey: ['live-stock', locationId],
+    queryFn: () => apiClient.get<LiveStock>(withLocation('/v1/business/setup/live-stock', locationId)),
   });
 
   const { data: ingredients } = useQuery({
@@ -295,7 +298,8 @@ export default function StockPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <InventorySubNav />
         <PageHeader title="Stock" description={<>What you should have, based on what you have sold. {live?.period_label}.</>} />
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <LocationFilter />
           <Button variant={showReceiving ? 'outline' : 'default'} onClick={() => { setShowReceiving((v) => !v); setShowAdjust(false); }}>
             <Truck className="mr-2 h-4 w-4" />
             {showReceiving ? 'Close' : 'Record a delivery'}

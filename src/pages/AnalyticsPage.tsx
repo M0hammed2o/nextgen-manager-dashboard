@@ -13,6 +13,9 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useState } from 'react';
+import { useLocationFilter, withLocation } from '@/lib/locations';
+import { LocationFilter } from '@/components/locations/LocationFilter';
+import { LocationSalesTable } from '@/components/locations/LocationSalesTable';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
 
 type Period = 'today' | '7d' | '30d';
@@ -37,30 +40,31 @@ function formatPaymentMethod(method: string): string {
 export default function AnalyticsPage() {
   const [period, setPeriod] = useState<Period>('7d');
   const days = periodToDays(period);
+  const { locationId, hasLocations } = useLocationFilter();
 
   // Core Analytics — available on every plan, including POS-only tenants
   // (see nav-items.ts). Summary uses ?period= (today|7d|30d).
   const {
     data: rawSummary, isLoading, isError, error, refetch, isFetching,
   } = useQuery({
-    queryKey: ['analytics-summary', period],
-    queryFn: () => apiClient.get<AnalyticsSummaryRaw>(`/v1/business/analytics/summary?period=${period}`),
+    queryKey: ['analytics-summary', period, locationId],
+    queryFn: () => apiClient.get<AnalyticsSummaryRaw>(withLocation(`/v1/business/analytics/summary?period=${period}`, locationId)),
   });
 
   // Top items uses ?days= (integer)
   const {
     data: topItems, isError: topItemsError, refetch: refetchTopItems, isFetching: topItemsFetching,
   } = useQuery({
-    queryKey: ['analytics-top-items', days],
-    queryFn: () => apiClient.get<TopItem[]>(`/v1/business/analytics/top-items?days=${days}`),
+    queryKey: ['analytics-top-items', days, locationId],
+    queryFn: () => apiClient.get<TopItem[]>(withLocation(`/v1/business/analytics/top-items?days=${days}`, locationId)),
   });
 
   // Daily uses ?days= (integer)
   const {
     data: dailyData, isError: dailyError, refetch: refetchDaily, isFetching: dailyFetching,
   } = useQuery({
-    queryKey: ['analytics-daily', days],
-    queryFn: () => apiClient.get<DailyAnalytics[]>(`/v1/business/analytics/daily?days=${days}`),
+    queryKey: ['analytics-daily', days, locationId],
+    queryFn: () => apiClient.get<DailyAnalytics[]>(withLocation(`/v1/business/analytics/daily?days=${days}`, locationId)),
   });
 
   if (isLoading) return <PageSkeleton />;
@@ -94,7 +98,8 @@ export default function AnalyticsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <PageHeader title="Analytics" description="Business performance insights" />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <LocationFilter />
           {(['today', '7d', '30d'] as Period[]).map((p) => (
             <Button key={p} variant={period === p ? 'default' : 'outline'} size="sm" onClick={() => setPeriod(p)}>
               {p === 'today' ? 'Today' : p === '7d' ? '7 Days' : '30 Days'}
@@ -102,6 +107,8 @@ export default function AnalyticsPage() {
           ))}
         </div>
       </div>
+
+      {hasLocations && <LocationSalesTable days={days} />}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="Total Orders" value={summary.totalOrders} icon={<ShoppingCart className="w-5 h-5" />} />
@@ -200,7 +207,7 @@ export default function AnalyticsPage() {
         )}
       </div>
 
-      <AdvancedAnalyticsSection period={period} days={days} />
+      <AdvancedAnalyticsSection period={period} days={days} locationId={locationId} />
     </div>
   );
 }
@@ -211,7 +218,7 @@ export default function AnalyticsPage() {
 // require_advanced_analytics_enabled is the real enforcement (409
 // ADVANCED_ANALYTICS_NOT_ENABLED) — see src/lib/entitlements.ts.
 
-function AdvancedAnalyticsSection({ period, days }: { period: Period; days: number }) {
+function AdvancedAnalyticsSection({ period, days, locationId }: { period: Period; days: number; locationId: string | null }) {
   const { data: settings, isLoading: settingsLoading } = useBusinessSettings();
   const entitled = isAdvancedAnalyticsEntitled(settings);
 
@@ -237,7 +244,7 @@ function AdvancedAnalyticsSection({ period, days }: { period: Period; days: numb
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <AverageOrderValueCard period={period} />
-          <PaymentMethodsCard days={days} />
+          <PaymentMethodsCard days={days} locationId={locationId} />
           <div className="lg:col-span-2">
             <ChannelBreakdownCard days={days} />
           </div>
@@ -280,10 +287,10 @@ function AverageOrderValueCard({ period }: { period: Period }) {
   );
 }
 
-function PaymentMethodsCard({ days }: { days: number }) {
+function PaymentMethodsCard({ days, locationId }: { days: number; locationId: string | null }) {
   const { data, isLoading, isFetching, error, isError, refetch } = useQuery({
-    queryKey: ['analytics-payment-methods', days],
-    queryFn: () => apiClient.get<PaymentMethodsReport>(`/v1/business/analytics/payment-methods?days=${days}`),
+    queryKey: ['analytics-payment-methods', days, locationId],
+    queryFn: () => apiClient.get<PaymentMethodsReport>(withLocation(`/v1/business/analytics/payment-methods?days=${days}`, locationId)),
   });
 
   return (

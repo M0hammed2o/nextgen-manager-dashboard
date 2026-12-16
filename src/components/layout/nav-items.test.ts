@@ -113,10 +113,10 @@ describe('UI V2.1 consolidation (A2-A6)', () => {
     expect(isNavItemVisible(stocktake, { inventory_enabled: true })).toBe(true);
   });
 
-  it('Settings is a single expandable group, not 7 flat top-level items, and Billing is removed from the nav entirely', () => {
+  it('Settings is a single expandable group, not 8 flat top-level items, and Billing is removed from the nav entirely', () => {
     const settings = navItems.find((item) => item.to === '/settings');
     expect(settings?.children).toBeDefined();
-    expect(settings!.children!.length).toBe(7);
+    expect(settings!.children!.length).toBe(8);
 
     expect(navItems.find((item) => item.label === 'Billing')).toBeUndefined();
     const allLabels = navItems.flatMap((item) => [item.label, ...(item.children ?? []).map((c) => c.label)]);
@@ -126,8 +126,16 @@ describe('UI V2.1 consolidation (A2-A6)', () => {
   it('the Settings group\'s children are General/Setup/Import/Branding/Receipts/WhatsApp/Exports, in that order', () => {
     const settings = navItems.find((item) => item.to === '/settings')!;
     expect(settings.children!.map((c) => c.label)).toEqual([
-      'General', 'Setup', 'Import', 'Branding', 'Receipts', 'WhatsApp', 'Exports',
+      'General', 'Setup', 'Import', 'Locations', 'Branding', 'Receipts', 'WhatsApp', 'Exports',
     ]);
+  });
+
+  it('Locations (multi-location POS) is hidden unless the tenant has locations, so single-location tenants see no change', () => {
+    const settings = navItems.find((item) => item.to === '/settings')!;
+    const loc = settings.children!.find((c) => c.to === '/settings/locations')!;
+    expect(isNavItemVisible(loc, undefined)).toBe(false);
+    expect(isNavItemVisible(loc, { has_locations: false })).toBe(false);
+    expect(isNavItemVisible(loc, { has_locations: true })).toBe(true);
   });
 
   it('Setup is permanently reachable under Settings regardless of ready_to_trade — only the top-level shortcut is conditional', () => {

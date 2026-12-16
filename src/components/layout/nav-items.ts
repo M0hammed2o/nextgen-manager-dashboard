@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3, Bike, Boxes, ClipboardCheck, Download,
   FileUp, Gift, Globe, LayoutDashboard, MessageCircle, Receipt, Rocket,
-  Palette, Settings, ShoppingCart, Sparkles, UserRound, Users, UtensilsCrossed, Wallet,
+  MapPin, Palette, Settings, ShoppingCart, Sparkles, UserRound, Users, UtensilsCrossed, Wallet,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -59,6 +59,11 @@ export interface NavItem {
    * during rollout. Only an explicit `false` hides it.
    */
   requiresPos?: boolean;
+  /**
+   * Multi-location POS: shown only when GET /business/locations returned at
+   * least one location, so single-location tenants see no new menu entry.
+   */
+  requiresLocations?: boolean;
   /**
    * UI V2.1, A6: an expandable group (currently only "Settings") instead of
    * a standalone route. Each child is rendered as its own link when the
@@ -150,6 +155,7 @@ export const navItems: NavItem[] = [
       { to: '/settings', icon: Settings, label: 'General' },
       { to: '/setup', icon: Rocket, label: 'Setup' },
       { to: '/import', icon: FileUp, label: 'Import' },
+      { to: '/settings/locations', icon: MapPin, label: 'Locations', requiresLocations: true },
       { to: '/settings/branding', icon: Palette, label: 'Branding' },
       { to: '/settings/receipts', icon: Receipt, label: 'Receipts' },
       { to: '/settings/whatsapp', icon: MessageCircle, label: 'WhatsApp', requiresWhatsapp: true },
@@ -190,6 +196,8 @@ export function isNavItemVisible(
      * the opposite of every other one here.
      */
     pos_enabled?: boolean;
+    /** True once at least one business location exists (multi-location POS). */
+    has_locations?: boolean;
   } | undefined
 ): boolean {
   if (item.requiresInventory && !ctx?.inventory_enabled) return false;
@@ -199,6 +207,7 @@ export function isNavItemVisible(
   // Hidden only once pos_enabled is positively known to be false — unlike
   // every flag above, unknown/undefined (not yet loaded, or an older
   // cached response that predates this field) stays VISIBLE here.
+  if (item.requiresLocations && !ctx?.has_locations) return false;
   if (item.requiresPos && ctx?.pos_enabled === false) return false;
   // Shown only once we positively know setup isn't finished — hidden while
   // ready_to_trade is unknown (undefined) or already true.

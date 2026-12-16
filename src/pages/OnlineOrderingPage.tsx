@@ -71,7 +71,7 @@ p{font-size:11pt;color:#444;word-break:break-all}.small{font-size:9pt;color:#777
 <script>window.onload=function(){window.print()}</script></body></html>`;
 }
 
-function HoursEditor({ value, onChange }: { value: Hours; onChange: (h: Hours) => void }) {
+export function HoursEditor({ value, onChange }: { value: Hours; onChange: (h: Hours) => void }) {
   return (
     <div className="space-y-2">
       {DAYS.map((d) => {

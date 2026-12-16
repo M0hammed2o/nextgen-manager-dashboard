@@ -21,6 +21,8 @@ import {
 import { ShoppingCart, Plus, Eye, Loader2, Trash2, Bell } from 'lucide-react';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
+import { useLocationFilter } from '@/lib/locations';
+import { LocationFilter } from '@/components/locations/LocationFilter';
 
 // ── Status colour maps ───────────────────────────────────────────────────────
 
@@ -155,14 +157,16 @@ export default function OrdersPage() {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [newOrderCount, setNewOrderCount] = useState(0);
+  const { locationId } = useLocationFilter();
 
   // ── Data fetching (5 s poll as fallback) ──────────────────────────────────
   const { data: ordersRes, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ['orders', statusFilter],
+    queryKey: ['orders', statusFilter, locationId],
     queryFn: () => {
       const params = new URLSearchParams();
       if (statusFilter === 'live') params.set('live', 'true');
       else if (statusFilter !== 'all') params.set('status', statusFilter);
+      if (locationId) params.set('location_id', locationId);
       const qs = params.toString();
       return apiClient.get<PaginatedResponse<Order>>(`/v1/business/orders${qs ? `?${qs}` : ''}`);
     },
@@ -258,6 +262,7 @@ export default function OrdersPage() {
               Clear alerts
             </Button>
           )}
+          <LocationFilter />
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="w-40">
               <SelectValue placeholder="Filter status" />
@@ -336,7 +341,7 @@ export default function OrdersPage() {
                   >
                     <td className="p-4 font-medium text-foreground">#{order.order_number}</td>
                     <td className="p-4"><OrderSourceBadge source={order.source} /></td>
-                    <td className="p-4 text-foreground">{order.customer_name ?? 'Walk-in'}</td>
+                    <td className="p-4 text-foreground">{order.customer_name ?? 'Walk-in'}{order.location_name && <span className="block text-xs text-muted-foreground">{order.location_name}</span>}</td>
                     <td className="p-4">
                       <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${statusColors[order.status] ?? 'bg-muted text-muted-foreground'}`}>
                         {order.status}
@@ -462,6 +467,12 @@ export default function OrdersPage() {
                   ))}
                 </div>
               )}
+              {selectedOrder.location_name && (
+                <div className="p-3 rounded-lg bg-muted/50 text-sm">
+                  <span className="text-xs text-muted-foreground">Location:</span>{' '}
+                  <span className="text-foreground">{selectedOrder.location_name}</span>
+                </div>
+              )}
               {selectedOrder.delivery_address && (
                 <div className="p-3 rounded-lg bg-muted/50 text-sm">
                   <span className="text-xs text-muted-foreground">Delivery Address:</span>{' '}
@@ -475,6 +486,12 @@ export default function OrdersPage() {
                     <div key={item.id || i} className="flex justify-between items-start text-sm p-2 rounded bg-muted/30">
                       <div>
                         <span className="text-foreground">{item.quantity}× {item.name_snapshot}</span>
+                        {item.is_custom && (
+                          <span data-testid="custom-line-badge" className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800">Custom</span>
+                        )}
+                        {item.is_custom && item.custom_description && (
+                          <p className="text-xs text-muted-foreground mt-0.5">{item.custom_description}</p>
+                        )}
                         {item.add_ons_snapshot?.map((ao) => (
                           <p key={ao.name} className="text-xs text-muted-foreground mt-0.5">
                             ✦ {ao.name} +{formatCents(ao.price_cents * (ao.quantity ?? 1))}

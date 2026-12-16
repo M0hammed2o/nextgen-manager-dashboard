@@ -161,6 +161,9 @@ export interface OrderItem {
   // unused by this app today.
   selected_options_snapshot: Array<{ group_name: string; option_name: string; price_delta_cents: number }> | null;
   special_instructions: string | null;
+  /** Multi-location POS: a free-text/custom line rather than a menu item. */
+  is_custom?: boolean;
+  custom_description?: string | null;
 }
 
 // Backend Order.payment_status — the full set the model actually writes
@@ -204,6 +207,8 @@ export interface PaymentAllocation {
 
 export interface Order {
   id: string;
+  location_id?: string | null;
+  location_name?: string | null;
   order_number: string;
   status: OrderStatus;
   payment_status: PaymentStatus;
@@ -919,6 +924,32 @@ export interface TillSessionHistoryEntry {
   closed_at: string | null;
   opened_by_name: string | null;
   closed_by_name: string | null;
+  location_id?: string | null;
+  location_name?: string | null;
+  register_name?: string | null;
+  notes?: string | null;
+  closing_summary?: TillClosingSummary | null;
+}
+
+export interface TillClosingSummary {
+  cash_sales_cents: number;
+  card_sales_cents: number;
+  other_sales_cents: number;
+  cash_refunds_cents: number;
+  cash_in_cents: number;
+  cash_out_cents: number;
+  drawer_opens: number;
+  order_count: number;
+  custom_line_count: number;
+}
+
+export interface TillCashMovement {
+  id: string;
+  kind: 'CASH_IN' | 'CASH_OUT' | 'DRAWER_OPEN';
+  amount_cents: number;
+  reason: string | null;
+  created_by_name: string | null;
+  created_at: string;
 }
 
 // ── Delivery marketplace (backend/app/api/v1/routes_delivery.py, prefix

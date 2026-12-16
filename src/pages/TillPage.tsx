@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { formatCurrency } from '@/lib/mappers';
-import type { TillSession, TillSessionHistoryEntry } from '@/types/api';
+import type { TillSession, TillSessionHistoryEntry, TillCashMovement } from '@/types/api';
+import { useLocationFilter, withLocation } from '@/lib/locations';
+import { LocationFilter } from '@/components/locations/LocationFilter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -29,6 +31,8 @@ export default function TillPage() {
   const { toast } = useToast();
   const [countedCash, setCountedCash] = useState('');
   const [result, setResult] = useState<TillSession | null>(null);
+  const [openSessionId, setOpenSessionId] = useState<string | null>(null);
+  const { locationId, hasLocations } = useLocationFilter();
 
   const { data: current, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['till-current'],
@@ -38,8 +42,8 @@ export default function TillPage() {
   // Cash-up history. Owner/manager only on the backend too — a variance is a
   // statement about a named cashier's drawer, not general reading.
   const { data: history = [] } = useQuery({
-    queryKey: ['till-sessions'],
-    queryFn: () => apiClient.get<TillSessionHistoryEntry[]>('/v1/business/pos/till/sessions'),
+    queryKey: ['till-sessions', locationId],
+    queryFn: () => apiClient.get<TillSessionHistoryEntry[]>(withLocation('/v1/business/pos/till/sessions', locationId)),
   });
 
   const closeMutation = useMutation({
@@ -86,7 +90,10 @@ export default function TillPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Till / Cash-up" description="Close the current till session and reconcile cash" />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageHeader title="Till / Cash-up" description="Close the current till session and reconcile cash" />
+        <LocationFilter />
+      </div>
 
       <Card>
         <CardHeader>
@@ -179,6 +186,8 @@ export default function TillPage() {
                 <thead>
                   <tr className="border-b text-left text-xs uppercase text-muted-foreground">
                     <th className="px-4 py-3">Opened</th>
+                    {hasLocations && <th className="px-4 py-3">Location</th>}
+                    {hasLocations && <th className="px-4 py-3">Register</th>}
                     <th className="px-4 py-3">Closed</th>
                     <th className="px-4 py-3">Opened by</th>
                     <th className="px-4 py-3">Closed by</th>
@@ -186,14 +195,18 @@ export default function TillPage() {
                     <th className="px-4 py-3 text-right">Expected</th>
                     <th className="px-4 py-3 text-right">Counted</th>
                     <th className="px-4 py-3 text-right">Variance</th>
+                    <th className="px-4 py-3"><span className="sr-only">Details</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {history.map((row) => (
-                    <tr key={row.id} className="border-b last:border-0">
+                    <Fragment key={row.id}>
+                    <tr className="border-b last:border-0">
                       <td className="px-4 py-3 whitespace-nowrap">
                         {new Date(row.opened_at).toLocaleString()}
                       </td>
+                      {hasLocations && <td className="px-4 py-3">{row.location_name ?? '—'}</td>}
+                      {hasLocations && <td className="px-4 py-3 text-muted-foreground">{row.register_name ?? '—'}</td>}
                       <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
                         {row.closed_at ? new Date(row.closed_at).toLocaleString() : 'Still open'}
                       </td>
@@ -221,7 +234,25 @@ export default function TillPage() {
                           ? `${row.variance_cents >= 0 ? '+' : ''}${formatCurrency(row.variance_cents / 100)}`
                           : '—'}
                       </td>
+                      <td className="px-4 py-3 text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-expanded={openSessionId === row.id}
+                          onClick={() => setOpenSessionId(openSessionId === row.id ? null : row.id)}
+                        >
+                          {openSessionId === row.id ? 'Hide' : 'Details'}
+                        </Button>
+                      </td>
                     </tr>
+                    {openSessionId === row.id && (
+                      <tr className="border-b bg-muted/20">
+                        <td colSpan={hasLocations ? 11 : 9} className="px-4 py-4">
+                          <SessionDetail row={row} />
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -229,6 +260,88 @@ export default function TillPage() {
           )}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={`flex justify-between text-sm ${strong ? 'border-t border-border pt-2 font-bold' : ''}`}>
+      <span className="text-muted-foreground">{label}</span>
+      <span className="font-medium tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+const MOVEMENT_LABEL: Record<TillCashMovement['kind'], string> = {
+  CASH_IN: 'Cash in',
+  CASH_OUT: 'Cash out',
+  DRAWER_OPEN: 'Drawer opened',
+};
+
+/** Reconciliation (expected / counted / over-short) and cash movements for one session. */
+export function SessionDetail({ row }: { row: TillSessionHistoryEntry }) {
+  const { data: movements, isLoading, isError, refetch, isFetching } = useQuery({
+    queryKey: ['till-cash-movements', row.id],
+    queryFn: () => apiClient.get<TillCashMovement[]>(`/v1/business/pos/till/${row.id}/cash-movements`),
+  });
+  const cs = row.closing_summary;
+  const variance = row.variance_cents;
+  return (
+    <div className="grid gap-6 md:grid-cols-2" data-testid="till-session-detail">
+      <div className="space-y-2 max-w-sm">
+        <h4 className="text-sm font-semibold">Reconciliation</h4>
+        {row.notes && <p className="text-xs italic text-muted-foreground">{row.notes}</p>}
+        <Line label="Opening float" value={formatCurrency(row.opening_float_cents / 100)} />
+        {cs && (
+          <>
+            <Line label="Cash sales" value={`+${formatCurrency(cs.cash_sales_cents / 100)}`} />
+            <Line label="Card sales" value={formatCurrency(cs.card_sales_cents / 100)} />
+            <Line label="Other sales" value={formatCurrency(cs.other_sales_cents / 100)} />
+            <Line label="Cash refunds" value={`-${formatCurrency(cs.cash_refunds_cents / 100)}`} />
+            <Line label="Cash in" value={`+${formatCurrency(cs.cash_in_cents / 100)}`} />
+            <Line label="Cash out" value={`-${formatCurrency(cs.cash_out_cents / 100)}`} />
+            <Line label="Orders" value={`${cs.order_count} (${cs.custom_line_count} custom lines)`} />
+            <Line label="Drawer opens" value={String(cs.drawer_opens)} />
+          </>
+        )}
+        <Line label="Expected cash" value={row.expected_cash_cents != null ? formatCurrency(row.expected_cash_cents / 100) : '—'} />
+        <Line label="Counted cash" value={row.counted_cash_cents != null ? formatCurrency(row.counted_cash_cents / 100) : '—'} />
+        <Line
+          strong
+          label={variance == null ? 'Over / short' : variance < 0 ? 'Short' : variance > 0 ? 'Over' : 'Balanced'}
+          value={variance != null ? `${variance >= 0 ? '+' : ''}${formatCurrency(variance / 100)}` : '—'}
+        />
+      </div>
+      <div>
+        <h4 className="mb-2 text-sm font-semibold">Cash movements</h4>
+        {isLoading ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : isError ? (
+          <ErrorState message="Could not load cash movements." onRetry={() => refetch()} isRetrying={isFetching} />
+        ) : !movements || movements.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No cash movements in this session.</p>
+        ) : (
+          <table className="w-full text-sm" data-testid="till-movements">
+            <thead>
+              <tr className="text-left text-xs uppercase text-muted-foreground">
+                <th className="py-1 pr-3">Type</th><th className="pr-3 text-right">Amount</th><th className="pr-3">Reason</th><th className="pr-3">By</th><th>Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {movements.map((m) => (
+                <tr key={m.id} className="border-t">
+                  <td className="py-1 pr-3">{MOVEMENT_LABEL[m.kind] ?? m.kind}</td>
+                  <td className="pr-3 text-right tabular-nums">{m.kind === 'DRAWER_OPEN' ? '—' : formatCurrency(m.amount_cents / 100)}</td>
+                  <td className="pr-3 text-muted-foreground">{m.reason ?? '—'}</td>
+                  <td className="pr-3 text-muted-foreground">{m.created_by_name ?? '—'}</td>
+                  <td className="whitespace-nowrap">{new Date(m.created_at).toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }
