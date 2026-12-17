@@ -10,6 +10,9 @@ vi.mock('@/lib/api-client', async () => {
   return { ...actual, apiClient: { ...actual.apiClient, get: vi.fn(), put: vi.fn() } };
 });
 
+// The page reads the signed-in role: a MANAGER (as at Ai-CHA) must not send owner-only money fields.
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { role: 'MANAGER' } }) }));
+
 function renderPage(limit: number | null) {
   vi.mocked(apiClient.get).mockImplementation((async (u: string) =>
     u === '/v1/business/settings' ? { name: 'Ai-CHA', staff_cash_out_limit_cents: limit } : []) as never);
@@ -35,5 +38,6 @@ describe('staff cash-out limit setting', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
     await waitFor(() => expect(apiClient.put).toHaveBeenCalled());
     expect(vi.mocked(apiClient.put).mock.calls[0][1]).toMatchObject({ staff_cash_out_limit_cents: 1250 });
+    expect(vi.mocked(apiClient.put).mock.calls[0][1]).not.toHaveProperty('payment_provider');
   });
 });

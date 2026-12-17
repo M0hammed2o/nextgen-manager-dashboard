@@ -11,6 +11,8 @@ import MenuImagesManager from '@/components/settings/MenuImagesManager';
 import { Loader2, Save } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/lib/auth';
+import { settingsPayloadForRole } from '@/lib/settings-payload';
 
 // Keys MUST be 3-letter lowercase — backend reads "mon","tue",... in is_business_open()
 // and hours_response(). Using full day names was the root cause of every day showing "Closed".
@@ -109,6 +111,7 @@ const EMPTY_FORM: EditableSettings = {
 
 export default function SettingsPage() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const { data: settings, isLoading } = useQuery({
@@ -241,7 +244,7 @@ export default function SettingsPage() {
       <div className="flex items-center justify-between">
         <PageHeader title="Settings" description="Business configuration" />
         <Button
-          onClick={() => saveMutation.mutate({
+          onClick={() => saveMutation.mutate(settingsPayloadForRole({
             name: form.name,
             timezone: form.timezone,
             business_hours: form.business_hours,
@@ -280,7 +283,7 @@ export default function SettingsPage() {
             ...(form.payment_api_key ? { payment_api_key: form.payment_api_key } : {}),
             ...(form.payment_api_secret ? { payment_api_secret: form.payment_api_secret } : {}),
             ...(form.payment_webhook_secret ? { payment_webhook_secret: form.payment_webhook_secret } : {}),
-          })}
+          }, user?.role))}
           disabled={saveMutation.isPending}
           className="gap-1.5"
         >
