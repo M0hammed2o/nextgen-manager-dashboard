@@ -17,6 +17,8 @@ import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ErrorState, PageHeader, PageSkeleton } from '@/components/shared/PageComponents';
 import { useToast } from '@/hooks/use-toast';
+import { PROVIDER_OPTIONS, supportPatch, validateSupport } from '@/lib/onlinePayments';
+import { SupportContactFields } from '@/components/online/OnlinePaymentSettings';
 
 export const DAYS: LocationDay[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const DAY_LABEL: Record<LocationDay, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
@@ -175,6 +177,60 @@ function OnlineSection({ loc }: { loc: BusinessLocation }) {
         </div>
         <p className="text-xs text-muted-foreground">1 to 240. Leave empty to use the business preparation time.</p>
       </div>
+    </div>
+  );
+}
+
+type Tri = 'follow' | 'on' | 'off';
+
+/** Per-location Pay Online override and support contact. `null` always means "follow the business". */
+function PaymentSection({ loc }: { loc: BusinessLocation }) {
+  const save = usePatchLocation(loc, 'payment settings saved');
+  const { toast } = useToast();
+  const [enabled, setEnabled] = useState<Tri>(loc.online_payment_enabled == null ? 'follow' : loc.online_payment_enabled ? 'on' : 'off');
+  const [provider, setProvider] = useState<string>(loc.online_payment_provider ?? '');
+  const [contact, setContact] = useState({ phone: loc.support_phone ?? '', whatsapp: loc.support_whatsapp ?? '', email: loc.support_email ?? '' });
+
+  const submit = () => {
+    const err = validateSupport(contact.phone, contact.whatsapp, contact.email);
+    if (err) return toast({ title: err, variant: 'destructive' });
+    save.mutate({
+      online_payment_enabled: enabled === 'follow' ? null : enabled === 'on',
+      online_payment_provider: provider || null,
+      ...supportPatch(contact.phone, contact.whatsapp, contact.email),
+    });
+  };
+
+  return (
+    <div className="space-y-3" data-testid={`payment-section-${loc.id}`}>
+      <h4 className="text-sm font-semibold">Pay Online and support contact</h4>
+      <p className="text-xs text-muted-foreground">
+        A location can switch Pay Online off for itself. It can only switch it on if the business-level rules pass
+        (provider chosen and credentials verified by NextGen).
+      </p>
+      <div className="grid max-w-md gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label htmlFor={`pay-en-${loc.id}`}>Pay Online</Label>
+          <select id={`pay-en-${loc.id}`} className="h-10 w-full rounded-md border bg-background px-2 text-sm"
+            value={enabled} onChange={(e) => setEnabled(e.target.value as Tri)}>
+            <option value="follow">Follow the business</option>
+            <option value="on">On for this location</option>
+            <option value="off">Off for this location</option>
+          </select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`pay-prov-${loc.id}`}>Provider</Label>
+          <select id={`pay-prov-${loc.id}`} className="h-10 w-full rounded-md border bg-background px-2 text-sm"
+            value={provider} onChange={(e) => setProvider(e.target.value)}>
+            <option value="">Follow the business</option>
+            {PROVIDER_OPTIONS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+          </select>
+        </div>
+      </div>
+      <SupportContactFields idPrefix={`loc-${loc.id}`} {...contact} onChange={setContact} optional />
+      <Button size="sm" variant="outline" onClick={submit} disabled={save.isPending} aria-label={`Save ${loc.name} payment settings`}>
+        {save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save
+      </Button>
     </div>
   );
 }
@@ -388,6 +444,7 @@ function LocationCard({ loc }: { loc: BusinessLocation }) {
       </CardHeader>
       <CardContent className="space-y-6">
         <OnlineSection loc={loc} />
+        <PaymentSection loc={loc} />
         <HoursSection loc={loc} />
         <PrinterSection loc={loc} />
         <QrSection loc={loc} />

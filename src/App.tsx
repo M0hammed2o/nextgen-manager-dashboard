@@ -28,6 +28,7 @@ import SuppliersPage from '@/pages/SuppliersPage';
 import OpeningStockPage from '@/pages/OpeningStockPage';
 import ReceiptSettingsPage from '@/pages/ReceiptSettingsPage';
 import OnlineOrderingPage from '@/pages/OnlineOrderingPage';
+import PaymentReconciliationPage from '@/pages/PaymentReconciliationPage';
 import LocationsSettingsPage from '@/pages/LocationsSettingsPage';
 import BrandingPage from '@/pages/BrandingPage';
 import WhatsAppConnectPage from '@/pages/WhatsAppConnectPage';
@@ -71,6 +72,7 @@ const App = () => (
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/orders" element={<OrdersPage />} />
                 <Route path="/online-ordering" element={<OnlineOrderingPage />} />
+                <Route path="/online-ordering/payments" element={<PaymentReconciliationPage />} />
                 <Route path="/customers" element={<CustomersPage />} />
                 <Route path="/menu" element={<MenuPage />} />
                 <Route path="/specials" element={<SpecialsPage />} />

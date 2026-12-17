@@ -9,13 +9,17 @@ import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ErrorState, PageHeader, PageSkeleton, StatCard, TableScroll } from '@/components/shared/PageComponents';
 import { useToast } from '@/hooks/use-toast';
+import { Link } from 'react-router-dom';
+import { OnlinePaymentCard, SupportContactCard } from '@/components/online/OnlinePaymentSettings';
+import { onlinePaymentBadge, type OnlinePaymentSettingsFields } from '@/lib/onlinePayments';
+import type { OnlinePayment } from '@/types/api';
 
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 const DAY_LABEL: Record<string, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
 type Day = (typeof DAYS)[number];
 type Hours = Partial<Record<Day, { open: string; close: string } | null>>;
 
-export interface OnlineOrderingSettings {
+export interface OnlineOrderingSettings extends OnlinePaymentSettingsFields {
   enabled: boolean;
   paused: boolean;
   slug: string;
@@ -45,6 +49,7 @@ interface WebOrder {
   status: string;
   payment_status: string;
   payment_method: string | null;
+  online_payment?: OnlinePayment | null;
   customer_name: string | null;
   total_cents: number;
   created_at: string;
@@ -299,6 +304,14 @@ export default function OnlineOrderingPage() {
         </CardContent>
       </Card>
 
+      <OnlinePaymentCard s={s} />
+      <SupportContactCard s={s} />
+
+      <p className="text-sm">
+        <Link to="/online-ordering/payments" className="underline" data-testid="oo-reconciliation-link">Payment reconciliation</Link>
+        {' '}(paid, pending and flagged online payments, and external refunds)
+      </p>
+
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <h2 className="text-lg font-semibold">Sales</h2>
@@ -341,7 +354,13 @@ export default function OnlineOrderingPage() {
                         <td className="py-2 pr-3 font-medium">{o.order_number}</td>
                         <td className="pr-3">{o.customer_name ?? '-'}</td>
                         <td className="pr-3">{o.status}</td>
-                        <td className="pr-3">{o.payment_status}{o.payment_method ? ` · ${o.payment_method}` : ''}</td>
+                        <td className="pr-3">
+                          {(() => {
+                            const b = onlinePaymentBadge(o);
+                            return b ? <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${b.className}`}>{b.label}</span>
+                              : <>{o.payment_status}{o.payment_method ? ` · ${o.payment_method}` : ''}</>;
+                          })()}
+                        </td>
                         <td className="pr-3 text-right tabular-nums">{money(o.total_cents)}</td>
                         <td className="whitespace-nowrap">{new Date(o.created_at).toLocaleString()}</td>
                       </tr>

@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { PageHeader, PageSkeleton, EmptyState, ErrorState, InlineErrorBanner } from '@/components/shared/PageComponents';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import OrderReversalPanel from '@/components/orders/OrderReversalPanel';
+import ExternalRefundPanel from '@/components/orders/ExternalRefundPanel';
 import ResendReceiptButton from '@/components/orders/ResendReceiptButton';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger
@@ -22,11 +23,24 @@ import { ShoppingCart, Plus, Eye, Loader2, Trash2, Bell } from 'lucide-react';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { useLocationFilter } from '@/lib/locations';
+import { isProviderPaymentOrder, onlinePaymentBadge } from '@/lib/onlinePayments';
+
+/** Payment pill: the online-provider badge when there is one, else the legacy status pill. */
+function PaymentPill({ order }: { order: Order }) {
+  const b = onlinePaymentBadge(order);
+  if (b) return <span data-testid="online-payment-badge" className={`text-xs font-medium px-2 py-0.5 rounded-full ${b.className}`}>{b.label}</span>;
+  return (
+    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${paymentColors[order.payment_status ?? 'PENDING']}`}>
+      {paymentLabels[order.payment_status ?? 'PENDING']}
+    </span>
+  );
+}
 import { LocationFilter } from '@/components/locations/LocationFilter';
 
 // ── Status colour maps ───────────────────────────────────────────────────────
 
 export const statusColors: Record<string, string> = {
+  PENDING_PAYMENT: 'bg-warning/10 text-warning',
   NEW: 'bg-warning/10 text-warning',
   ACCEPTED: 'bg-primary/10 text-primary',
   IN_PROGRESS: 'bg-accent text-accent-foreground',
@@ -41,6 +55,8 @@ const paymentColors: Record<PaymentStatus, string> = {
   PENDING: 'bg-warning/10 text-warning border border-warning/30',
   PAID: 'bg-success/10 text-[hsl(var(--success))] border border-success/30',
   FAILED: 'bg-destructive/10 text-destructive border border-destructive/30',
+  CANCELLED: 'bg-muted text-muted-foreground border border-border',
+  EXPIRED: 'bg-muted text-muted-foreground border border-border',
   REFUNDED: 'bg-muted text-muted-foreground border border-border',
   PARTIALLY_REFUNDED: 'bg-warning/10 text-warning border border-warning/30',
   VOIDED: 'bg-destructive/10 text-destructive border border-destructive/30',
@@ -52,6 +68,8 @@ const paymentLabels: Record<PaymentStatus, string> = {
   PENDING: 'Awaiting Payment',
   PAID: 'Paid',
   FAILED: 'Payment Failed',
+  CANCELLED: 'Payment Cancelled',
+  EXPIRED: 'Payment Expired',
   REFUNDED: 'Refunded',
   PARTIALLY_REFUNDED: 'Partially Refunded',
   VOIDED: 'Voided',
@@ -117,9 +135,7 @@ export function OrderHistoryRow({ order }: { order: Order }) {
         <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusColors[order.status] ?? 'bg-muted text-muted-foreground'}`}>
           {order.status}
         </span>
-        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${paymentColors[order.payment_status ?? 'PENDING']}`}>
-          {paymentLabels[order.payment_status ?? 'PENDING']}
-        </span>
+        <PaymentPill order={order} />
         <span className="text-sm font-medium text-foreground">{formatCents(order.total_cents)}</span>
       </div>
     </div>
@@ -158,6 +174,16 @@ export default function OrdersPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [newOrderCount, setNewOrderCount] = useState(0);
   const { locationId } = useLocationFilter();
+  const isManagerRole = user?.role === 'OWNER' || user?.role === 'MANAGER';
+  // Tenant flag deciding whether provider refunds may be offered at all.
+  const refundSettingsQ = useQuery({
+    queryKey: ['online-ordering-settings'],
+    queryFn: () => apiClient.get<{ provider_refunds_enabled?: boolean }>('/v1/business/online-ordering/settings'),
+    enabled: isManagerRole,
+    staleTime: 60000,
+    retry: 0,
+  });
+  const refundFlag = refundSettingsQ.data?.provider_refunds_enabled;
 
   // ── Data fetching (5 s poll as fallback) ──────────────────────────────────
   const { data: ordersRes, isLoading, isError, error, refetch, isFetching } = useQuery({
@@ -270,6 +296,7 @@ export default function OrdersPage() {
             <SelectContent>
               <SelectItem value="live">Live Orders</SelectItem>
               <SelectItem value="all">All Orders</SelectItem>
+              <SelectItem value="PENDING_PAYMENT">Awaiting payment</SelectItem>
               <SelectItem value="NEW">New</SelectItem>
               <SelectItem value="ACCEPTED">Accepted</SelectItem>
               <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
@@ -349,10 +376,8 @@ export default function OrdersPage() {
                     </td>
                     <td className="p-4">
                       <div className="flex items-center gap-1.5">
-                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${paymentColors[order.payment_status ?? 'PENDING']}`}>
-                          {paymentLabels[order.payment_status ?? 'PENDING']}
-                        </span>
-                        {(order.payment_status === 'PENDING') && (
+                        <PaymentPill order={order} />
+                        {(order.payment_status === 'PENDING' && !isProviderPaymentOrder(order)) && (
                           <div className="flex gap-1">
                             <Button
                               variant="ghost"
@@ -381,7 +406,7 @@ export default function OrdersPage() {
                         <Button variant="ghost" size="icon" onClick={() => setSelectedOrder(order)}>
                           <Eye className="w-4 h-4" />
                         </Button>
-                        {!['COLLECTED', 'DELIVERED', 'CANCELLED'].includes(order.status) && (
+                        {!['COLLECTED', 'DELIVERED', 'CANCELLED', 'PENDING_PAYMENT'].includes(order.status) && (
                           <Select
                             onValueChange={(val) => updateStatusMutation.mutate({ orderId: order.id, status: val })}
                           >
@@ -427,9 +452,7 @@ export default function OrdersPage() {
                 </div>
                 <div>
                   <span className="text-muted-foreground">Payment:</span>{' '}
-                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${paymentColors[selectedOrder.payment_status ?? 'PENDING']}`}>
-                    {paymentLabels[selectedOrder.payment_status ?? 'PENDING']}
-                  </span>
+                  <PaymentPill order={selectedOrder} />
                 </div>
               </div>
               {selectedOrder.payment_method === 'SPLIT' && (selectedOrder.payment_allocations?.length ?? 0) > 0 && (
@@ -518,7 +541,7 @@ export default function OrdersPage() {
                 )}
                 <div className="flex justify-between font-semibold text-foreground text-base"><span>Total</span><span>{formatCents(selectedOrder.total_cents)}</span></div>
               </div>
-              {selectedOrder.payment_status === 'PENDING' && (
+              {selectedOrder.payment_status === 'PENDING' && !isProviderPaymentOrder(selectedOrder) && (
                 <div className="flex gap-2 pt-2">
                   <Button
                     className="flex-1"
@@ -547,6 +570,7 @@ export default function OrdersPage() {
               <OrderReversalPanel
                 order={selectedOrder}
                 role={user?.role ?? ''}
+                providerRefundsEnabled={refundFlag}
                 onDone={() => {
                   // Same pattern as the Mark as Paid / Cash on Collection
                   // actions above: close the drawer rather than try to patch
@@ -566,6 +590,15 @@ export default function OrdersPage() {
                   // is left to do instead of a closed drawer.
                   queryClient.invalidateQueries({ queryKey: ['orders'] });
                   setSelectedOrder(updated);
+                }}
+              />
+
+              <ExternalRefundPanel
+                order={selectedOrder}
+                role={user?.role ?? ''}
+                onDone={() => {
+                  queryClient.invalidateQueries({ queryKey: ['orders'] });
+                  setSelectedOrder(null);
                 }}
               />
             </div>

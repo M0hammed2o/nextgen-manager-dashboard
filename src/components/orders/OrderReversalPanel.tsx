@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { newIdempotencyKey, refundErrorMessage } from '@/lib/onlinePayments';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiError } from '@/lib/api-client';
 import type { Order } from '@/types/api';
@@ -52,8 +53,16 @@ export default function OrderReversalPanel({
   role,
   onDone,
   onOrderUpdated,
+  providerRefundsEnabled,
 }: {
   order: Order;
+  /**
+   * Tenant flag from GET /v1/business/online-ordering/settings. `false` hides
+   * the provider-refund action (the backend would answer 403
+   * PROVIDER_REFUNDS_DISABLED anyway). `undefined` = not known yet; the
+   * backend still enforces the flag, so the 403 is handled below.
+   */
+  providerRefundsEnabled?: boolean;
   /** OWNER / MANAGER / STAFF — every endpoint below is manager-gated on the
    * backend too; this only controls whether the button is even shown. */
   role: string;
@@ -90,7 +99,11 @@ export default function OrderReversalPanel({
   // payment provider involved); any other source uses the provider refund
   // endpoint, which only ever refunds, never voids.
   const posEligible = isPos && order.payment_status === 'PAID';
-  const providerEligible = !isPos && order.payment_status === 'PAID';
+  const providerEligible = !isPos && order.payment_status === 'PAID' && providerRefundsEnabled !== false;
+  const providerBlocked = !isPos && order.payment_status === 'PAID' && providerRefundsEnabled === false;
+  // One key per opened refund dialog: a retry after a dropped response replays
+  // the recorded result instead of refunding twice.
+  const [refundKey, setRefundKey] = useState('');
 
   const remainingCents = order.total_cents - (order.refund_amount_cents ?? 0);
 
@@ -127,6 +140,7 @@ export default function OrderReversalPanel({
       return apiClient.post<RefundResponse>(`/v1/business/orders/${order.id}/refund`, {
         amount_cents: body.amount_cents,
         reason: body.reason,
+        idempotency_key: refundKey,
       });
     },
   });
@@ -143,6 +157,8 @@ export default function OrderReversalPanel({
 
   function friendlyError(err: unknown): string {
     if (err instanceof ApiError) {
+      const provider = !isPos && err.code ? refundErrorMessage(err.code, '') : '';
+      if (provider) return provider;
       switch (err.code) {
         case 'TILL_NOT_OPEN':
           return 'Cash refunds and voids must go into an open till. Open the till on the staff app, then try again.';
@@ -208,6 +224,16 @@ export default function OrderReversalPanel({
   }
 
   if (!isManager) return null;
+  if (providerBlocked) {
+    return (
+      <div className="rounded-lg border border-border bg-card p-3" data-testid="provider-refunds-disabled">
+        <p className="text-sm font-semibold text-foreground">Refund this order</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Refunds through the payment provider are switched off for this business. Refund in the provider's dashboard, then record it below as an external refund.
+        </p>
+      </div>
+    );
+  }
   if (!alreadyReversed && !posEligible && !providerEligible) return null;
 
   if (alreadyReversed) {
@@ -304,6 +330,7 @@ export default function OrderReversalPanel({
   }
 
   function openRefund() {
+    setRefundKey(newIdempotencyKey('refund'));
     setMode('refund');
     setAmountInput(centsToRandsInput(remainingCents));
     setError(null);

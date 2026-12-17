@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import OnlineOrderingPage, { posterHtml, statusText, type OnlineOrderingSettings } from './OnlineOrderingPage';
 import { apiClient } from '@/lib/api-client';
@@ -17,7 +18,7 @@ const base: OnlineOrderingSettings = {
 
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}><OnlineOrderingPage /></QueryClientProvider>);
+  return render(<MemoryRouter><QueryClientProvider client={qc}><OnlineOrderingPage /></QueryClientProvider></MemoryRouter>);
 }
 
 function mockGet(settings: OnlineOrderingSettings) {

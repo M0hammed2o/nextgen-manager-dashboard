@@ -138,7 +138,7 @@ export interface ChannelsReport {
 }
 
 // Orders — matches backend OrderResponse exactly
-export type OrderStatus = 'NEW' | 'ACCEPTED' | 'IN_PROGRESS' | 'READY' | 'COLLECTED' | 'DELIVERED' | 'CANCELLED';
+export type OrderStatus = 'PENDING_PAYMENT' | 'NEW' | 'ACCEPTED' | 'IN_PROGRESS' | 'READY' | 'COLLECTED' | 'DELIVERED' | 'CANCELLED';
 
 // Backend OrderItemResponse
 export interface OrderItemAddOn {
@@ -175,6 +175,8 @@ export type PaymentStatus =
   | 'PENDING'
   | 'PAID'
   | 'FAILED'
+  | 'CANCELLED'
+  | 'EXPIRED'
   | 'REFUNDED'
   | 'PARTIALLY_REFUNDED'
   | 'VOIDED'
@@ -205,8 +207,21 @@ export interface PaymentAllocation {
   provider_refund_confirmed_at?: string | null;
 }
 
+/** Provider payment on an online order (null/absent for every other order). */
+export interface OnlinePayment {
+  provider: string;
+  status: string;
+  reference: string | null;
+  provider_reference: string | null;
+  amount_cents: number;
+  flag_reason: string | null;
+  expires_at: string | null;
+  paid_at: string | null;
+}
+
 export interface Order {
   id: string;
+  online_payment?: OnlinePayment | null;
   location_id?: string | null;
   location_name?: string | null;
   order_number: string;

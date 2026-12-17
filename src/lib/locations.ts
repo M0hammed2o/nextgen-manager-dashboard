@@ -46,6 +46,12 @@ export interface BusinessLocation {
   printer_profile: PrinterProfile | null;
   qr_asset_url: string | null;
   public_url: string | null;
+  /** null = follow the business setting (docs/AICHA_MANAGER_API.md section 6). */
+  online_payment_enabled?: boolean | null;
+  online_payment_provider?: string | null;
+  support_phone?: string | null;
+  support_whatsapp?: string | null;
+  support_email?: string | null;
 }
 
 export interface LocationSalesRow {
