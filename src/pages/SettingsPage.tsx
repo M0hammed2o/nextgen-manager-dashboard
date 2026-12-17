@@ -37,7 +37,7 @@ type EditableSettings = Pick<BusinessSettings,
   | 'eft_account_number' | 'eft_branch_code' | 'eft_reference_prefix'
   | 'pos_cash_enabled' | 'pos_card_enabled' | 'pos_payfast_enabled' | 'pos_yoco_enabled'
   | 'pos_ikhoka_enabled' | 'pos_direct_eft_enabled' | 'pos_other_payment_enabled'
-  | 'pos_table_number_required'
+  | 'pos_table_number_required' | 'staff_cash_out_limit_cents'
   | 'staff_live_orders_tab_enabled' | 'staff_wastage_tab_enabled'
   | 'staff_stocktake_tab_enabled'
 > & {
@@ -97,6 +97,7 @@ const EMPTY_FORM: EditableSettings = {
   pos_direct_eft_enabled: false,
   pos_other_payment_enabled: false,
   pos_table_number_required: false,
+  staff_cash_out_limit_cents: null,
   staff_live_orders_tab_enabled: true,
   staff_wastage_tab_enabled: true,
   staff_stocktake_tab_enabled: false,
@@ -118,8 +119,10 @@ export default function SettingsPage() {
   const [form, setForm] = useState<EditableSettings>(EMPTY_FORM);
   const [isUploadingMenuImage, setIsUploadingMenuImage] = useState(false);
 
+  const [cashOutText, setCashOutText] = useState('');
   useEffect(() => {
     if (settings) {
+      setCashOutText(settings.staff_cash_out_limit_cents != null ? String(settings.staff_cash_out_limit_cents / 100) : '');
       setForm({
         name: settings.name ?? '',
         timezone: settings.timezone ?? 'Africa/Johannesburg',
@@ -154,6 +157,7 @@ export default function SettingsPage() {
         pos_direct_eft_enabled: settings.pos_direct_eft_enabled ?? false,
         pos_other_payment_enabled: settings.pos_other_payment_enabled ?? false,
         pos_table_number_required: settings.pos_table_number_required ?? false,
+        staff_cash_out_limit_cents: settings.staff_cash_out_limit_cents ?? null,
         staff_live_orders_tab_enabled: settings.staff_live_orders_tab_enabled ?? true,
         staff_wastage_tab_enabled: settings.staff_wastage_tab_enabled ?? true,
         staff_stocktake_tab_enabled: settings.staff_stocktake_tab_enabled ?? false,
@@ -271,6 +275,7 @@ export default function SettingsPage() {
             pos_direct_eft_enabled: form.pos_direct_eft_enabled,
             pos_other_payment_enabled: form.pos_other_payment_enabled,
             pos_table_number_required: form.pos_table_number_required,
+            staff_cash_out_limit_cents: form.staff_cash_out_limit_cents ?? null,
             // Only send credentials if the user typed something new
             ...(form.payment_api_key ? { payment_api_key: form.payment_api_key } : {}),
             ...(form.payment_api_secret ? { payment_api_secret: form.payment_api_secret } : {}),
@@ -745,6 +750,27 @@ export default function SettingsPage() {
             checked={form.pos_table_number_required}
             onCheckedChange={v => updateField('pos_table_number_required', v)}
           />
+        </div>
+
+        <div className="space-y-1 pt-2 border-t border-border max-w-xs">
+          <Label htmlFor="staff-cash-out-limit">Staff cash-out limit</Label>
+          <Input
+            id="staff-cash-out-limit"
+            inputMode="decimal"
+            placeholder="No limit"
+            value={cashOutText}
+            onChange={e => {
+              const t = e.target.value;
+              setCashOutText(t);
+              if (t.trim() === '') return updateField('staff_cash_out_limit_cents', null);
+              const n = Number(t);
+              if (Number.isFinite(n) && n >= 0) updateField('staff_cash_out_limit_cents', Math.round(n * 100));
+            }}
+          />
+          <p className="text-xs text-muted-foreground">
+            The most a staff member can take out of the till in one cash-out. Leave empty for no limit. Owners and
+            managers, and cash-in, are never limited.
+          </p>
         </div>
       </section>
       )}

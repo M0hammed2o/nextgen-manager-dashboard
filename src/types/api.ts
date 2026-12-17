@@ -548,6 +548,8 @@ export interface BusinessSettings {
   // isNavItemVisible's `requiresPos` handling and SettingsPage.tsx's Till
   // section gate, both of which treat `undefined`/`true` the same way.
   pos_enabled?: boolean;
+  /** Max single STAFF cash-out in cents; null/absent = no limit. */
+  staff_cash_out_limit_cents?: number | null;
 }
 
 // WhatsApp pause/busy toggle

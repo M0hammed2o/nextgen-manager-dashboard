@@ -18,6 +18,7 @@ import StaffPage from "./pages/Staff";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import SettingsPage from "./pages/SettingsPage";
 import BillingPage from "./pages/BillingPage";
+import CashMovementsPage from '@/pages/CashMovementsPage';
 import TillPage from "./pages/TillPage";
 import IngredientsPage from '@/pages/IngredientsPage';
 import RecipesPage from '@/pages/RecipesPage';
@@ -78,6 +79,7 @@ const App = () => (
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/settings/billing" element={<BillingPage />} />
                 <Route path="/till" element={<TillPage />} />
+                <Route path="/till/cash-movements" element={<CashMovementsPage />} />
                 <Route path="/ingredients" element={<IngredientsPage />} />
                 <Route path="/recipes" element={<RecipesPage />} />
                 <Route path="/stock" element={<StockPage />} />

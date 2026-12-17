@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { apiClient } from '@/lib/api-client';
 import { formatCurrency } from '@/lib/mappers';
 import type { TillSession, TillSessionHistoryEntry, TillCashMovement } from '@/types/api';
@@ -92,7 +93,10 @@ export default function TillPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeader title="Till / Cash-up" description="Close the current till session and reconcile cash" />
-        <LocationFilter />
+        <div className="flex items-center gap-3">
+          <Link to="/till/cash-movements" className="text-sm underline">Cash movements</Link>
+          <LocationFilter />
+        </div>
       </div>
 
       <Card>

@@ -6,11 +6,26 @@ import { apiClient } from '@/lib/api-client';
 export type LocationDay = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 export type LocationHours = Partial<Record<LocationDay, { open: string; close: string } | null>>;
 
+export type OnlineMode = 'open' | 'paused' | 'closed';
+
+export interface PrinterDrawer {
+  enabled: boolean;
+  pin: 2 | 5;
+  on_ms: number;
+  off_ms: number;
+}
+
 export interface PrinterProfile {
-  printer_name?: string;
-  connection?: 'network' | 'usb' | 'bluetooth';
-  ip_address?: string;
+  protocol?: 'browser' | 'escpos';
   paper_width_mm?: 58 | 80;
+  cutter?: boolean;
+  /** Name of a profile in the print bridge config. */
+  bridge_printer?: string;
+  drawer?: PrinterDrawer;
+  // Older keys: still accepted by the API and preserved untouched on save.
+  printer_name?: string;
+  connection?: 'network' | 'usb' | 'bluetooth' | 'browser';
+  ip_address?: string;
   auto_print_kitchen?: boolean;
   [k: string]: unknown;
 }
@@ -23,6 +38,8 @@ export interface BusinessLocation {
   is_active: boolean;
   online_enabled: boolean;
   online_paused: boolean;
+  /** Derived by the API: closed | paused | open. */
+  online_mode?: OnlineMode;
   hours: LocationHours | null;
   prep_minutes: number | null;
   sort_order: number;
@@ -102,4 +119,18 @@ export function useLocationFilter() {
   const locationId = stored && locations.some((l) => l.id === stored) ? stored : null;
   const setLocationId = useCallback((id: string | null) => setStoredLocation(id), []);
   return { locations, locationId, setLocationId, hasLocations: locations.length > 0 };
+}
+
+export interface CashMovementRow {
+  id: string;
+  till_session_id: string;
+  register_name: string | null;
+  location_id: string | null;
+  location_name: string | null;
+  kind: 'CASH_IN' | 'CASH_OUT' | 'DRAWER_OPEN';
+  amount_cents: number;
+  reason: string | null;
+  created_by_user_id: string | null;
+  created_by_name: string | null;
+  created_at: string;
 }
