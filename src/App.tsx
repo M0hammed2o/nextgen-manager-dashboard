@@ -24,6 +24,7 @@ import IngredientsPage from '@/pages/IngredientsPage';
 import RecipesPage from '@/pages/RecipesPage';
 import StockPage from '@/pages/StockPage';
 import StocktakePage from '@/pages/StocktakePage';
+import { InventoryRouteGuard } from '@/components/layout/InventoryRouteGuard';
 import SuppliersPage from '@/pages/SuppliersPage';
 import OpeningStockPage from '@/pages/OpeningStockPage';
 import ReceiptSettingsPage from '@/pages/ReceiptSettingsPage';
@@ -82,12 +83,12 @@ const App = () => (
                 <Route path="/settings/billing" element={<BillingPage />} />
                 <Route path="/till" element={<TillPage />} />
                 <Route path="/till/cash-movements" element={<CashMovementsPage />} />
-                <Route path="/ingredients" element={<IngredientsPage />} />
-                <Route path="/recipes" element={<RecipesPage />} />
-                <Route path="/stock" element={<StockPage />} />
-                <Route path="/stocktake" element={<StocktakePage />} />
-                <Route path="/suppliers" element={<SuppliersPage />} />
-                <Route path="/opening-stock" element={<OpeningStockPage />} />
+                <Route path="/ingredients" element={<InventoryRouteGuard><IngredientsPage /></InventoryRouteGuard>} />
+                <Route path="/recipes" element={<InventoryRouteGuard><RecipesPage /></InventoryRouteGuard>} />
+                <Route path="/stock" element={<InventoryRouteGuard><StockPage /></InventoryRouteGuard>} />
+                <Route path="/stocktake" element={<InventoryRouteGuard><StocktakePage /></InventoryRouteGuard>} />
+                <Route path="/suppliers" element={<InventoryRouteGuard><SuppliersPage /></InventoryRouteGuard>} />
+                <Route path="/opening-stock" element={<InventoryRouteGuard><OpeningStockPage /></InventoryRouteGuard>} />
                 <Route path="/settings/receipts" element={<ReceiptSettingsPage />} />
                 <Route path="/settings/locations" element={<LocationsSettingsPage />} />
                 <Route path="/settings/branding" element={<BrandingPage />} />
@@ -95,8 +96,8 @@ const App = () => (
                 <Route path="/loyalty" element={<LoyaltyPage />} />
                 <Route path="/setup" element={<SetupPage />} />
                 <Route path="/import" element={<ImportPage />} />
-                <Route path="/variance" element={<VariancePage />} />
-                <Route path="/wastage" element={<WastagePage />} />
+                <Route path="/variance" element={<InventoryRouteGuard><VariancePage /></InventoryRouteGuard>} />
+                <Route path="/wastage" element={<InventoryRouteGuard><WastagePage /></InventoryRouteGuard>} />
                 <Route path="/delivery-orders" element={<ExternalOrdersPage />} />
                 <Route path="/settings/delivery" element={<DeliveryPlatformsPage />} />
                 <Route path="/settings/delivery/orders" element={<DeliveryOrdersPage />} />

@@ -5,6 +5,21 @@ import {
   MapPin, Palette, Settings, ShoppingCart, Sparkles, UserRound, Users, UtensilsCrossed, Wallet,
 } from 'lucide-react';
 
+/**
+ * TECHNICAL DEBT (2026-12, Ai-CHA): no per-business setting exists that hides
+ * the manager Inventory/Stocktake pages without also turning inventory off
+ * (`inventory_enabled` also stops automatic deductions; the `staff_*_tab_*`
+ * flags only affect the staff PWA). Until a proper per-tenant nav setting
+ * exists, visibility is keyed on business code here. This is UI visibility
+ * ONLY -- stock records, deductions and every backend route are untouched.
+ * Remove by replacing with a backend flag (e.g. manager_inventory_nav_enabled).
+ */
+export const INVENTORY_UI_HIDDEN_BUSINESS_CODES: readonly string[] = ['AI-CHA'];
+
+export function isInventoryUiHidden(businessCode: string | undefined | null): boolean {
+  return !!businessCode && INVENTORY_UI_HIDDEN_BUSINESS_CODES.includes(businessCode.trim().toUpperCase());
+}
+
 export interface NavItem {
   to: string;
   icon: LucideIcon;
@@ -198,9 +213,12 @@ export function isNavItemVisible(
     pos_enabled?: boolean;
     /** True once at least one business location exists (multi-location POS). */
     has_locations?: boolean;
+    /** BusinessSettings.business_code; see INVENTORY_UI_HIDDEN_BUSINESS_CODES. */
+    business_code?: string;
   } | undefined
 ): boolean {
   if (item.requiresInventory && !ctx?.inventory_enabled) return false;
+  if (item.requiresInventory && isInventoryUiHidden(ctx?.business_code)) return false;
   if (item.requiresWhatsapp && !ctx?.is_whatsapp_enabled) return false;
   if (item.requiresLoyalty && !ctx?.loyalty_enabled) return false;
   if (item.requiresDeliveryAccess && !ctx?.has_delivery_access) return false;

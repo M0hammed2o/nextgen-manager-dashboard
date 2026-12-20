@@ -259,3 +259,16 @@ describe('Delivery Orders visibility — two independent entitlements, OR-combin
     expect(isNavItemVisible(deliveryOrders, { has_delivery_access: hasDeliveryAccess({ delivery_reconciliation_enabled: true, delivery_platforms_enabled: true }) })).toBe(true);
   });
 });
+
+describe('Ai-CHA inventory UI hiding (business-code keyed, visibility only)', () => {
+  const inv = navItems.find((i) => i.to === '/stock')!;
+  const st = navItems.find((i) => i.to === '/stocktake')!;
+  it('hides Inventory and Stocktake for AI-CHA even with inventory enabled', () => {
+    expect(isNavItemVisible(inv, { inventory_enabled: true, business_code: 'AI-CHA' })).toBe(false);
+    expect(isNavItemVisible(st, { inventory_enabled: true, business_code: 'AI-CHA' })).toBe(false);
+  });
+  it('leaves other businesses unchanged', () => {
+    expect(isNavItemVisible(inv, { inventory_enabled: true, business_code: 'ABC123' })).toBe(true);
+    expect(isNavItemVisible(st, { inventory_enabled: true })).toBe(true);
+  });
+});

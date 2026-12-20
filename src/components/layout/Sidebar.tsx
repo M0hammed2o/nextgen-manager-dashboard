@@ -28,6 +28,7 @@ export function Sidebar() {
     has_delivery_access: hasDeliveryAccess(settings),
     pos_enabled: settings?.pos_enabled,
     has_locations: (locationList?.length ?? 0) > 0,
+    business_code: settings?.business_code,
   };
 
   const visibleItems = navItems.filter((item) => isNavItemVisible(item, ctx));
