@@ -34,6 +34,7 @@ import { BarChart3, Boxes, LayoutDashboard, Menu as MenuIcon, ShoppingCart, Uten
 
 import { cn } from '@/lib/utils';
 import { useBusinessSettings } from '@/hooks/use-business-settings';
+import { isInventoryUiHidden } from './nav-items';
 
 interface Props {
   onOpenMore: () => void;
@@ -42,7 +43,7 @@ interface Props {
 export function MobileBottomNav({ onOpenMore }: Props) {
   const { data: settings } = useBusinessSettings();
   const location = useLocation();
-  const inventoryEnabled = settings?.inventory_enabled === true;
+  const inventoryEnabled = settings?.inventory_enabled === true && !isInventoryUiHidden(settings?.business_code);
 
   const primary = [
     { to: '/', icon: LayoutDashboard, label: 'Home', exact: true },
